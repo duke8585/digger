@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#111114">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Digger">
+  <title>Digger</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <section id="deck" hidden><div class="deck-inner">
+    <div class="now">
+      <div class="now-text">
+        <div id="now-title" class="now-title"></div>
+        <div id="now-sub" class="now-sub"></div>
+      </div>
+      <button id="collapse" class="ghost" aria-label="Collapse">▾</button>
+    </div>
+    <div class="transport">
+      <span id="time" class="time">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <span id="dur" class="time">0:00</span>
+    </div>
+    <div class="speed">
+      <button id="prev" class="ghost" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1.1"/><path d="M19 5.9v12.2a1 1 0 0 1-1.5.86L8.6 12.86a1 1 0 0 1 0-1.72l8.9-6.1A1 1 0 0 1 19 5.9z"/></svg></button>
+      <button id="play" class="play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg></button>
+      <button id="next" class="ghost" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1.1"/><path d="M5 5.9v12.2a1 1 0 0 0 1.5.86l8.9-6.1a1 1 0 0 0 0-1.72l-8.9-6.1A1 1 0 0 0 5 5.9z"/></svg></button>
+      <input id="speed" type="range" min="-8" max="8" step="0.1" value="0" aria-label="Speed">
+      <button id="speed-reset" class="speed-label" title="Reset to 0%">±0.0%</button>
+      <button id="range" class="pill">±8</button>
+    </div>
+    <div id="tagpanel" class="tagpanel">
+      <div class="axis"><span>energy</span><div class="seg" data-axis="energy" data-values="1,2,3" data-labels="low,mid,high"></div></div>
+      <div class="axis"><span>mood</span><div class="seg" data-axis="mood" data-values="warm,cold" data-labels="warm,cold"></div></div>
+      <div class="axis"><span>bass</span><div class="seg" data-axis="bassweight" data-values="1,2,3" data-labels="light,medium,heavy"></div></div>
+      <div class="free-row">
+        <div id="free" class="free"></div>
+        <form id="add-free" class="add-free">
+          <input id="free-input" placeholder="+ tag" autocapitalize="off" autocomplete="off" spellcheck="false">
+        </form>
+      </div>
+    </div>
+  </div></section>
+
+  <div class="page"><header class="bar">
+    <input id="search" type="search" placeholder="Search artist, title, album, month" autocomplete="off">
+    <button id="only-untagged" class="pill" aria-pressed="false">Hide tagged</button>
+  </header>
+  <div id="status" class="status"></div>
+  <main id="list"></main>
+  <details class="preview">
+    <summary>What the sync writes into Rekordbox Comments for the current track</summary>
+    <div class="cmt"><span class="cmt-label">now</span><code id="cmt-before"></code></div>
+    <div class="cmt"><span class="cmt-label">after sync</span><code id="cmt-after"></code></div>
+  </details>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

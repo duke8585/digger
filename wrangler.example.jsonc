@@ -1,0 +1,35 @@
+// Copy to wrangler.jsonc (gitignored) and fill in. Setup: docs/deploy.md.
+// Prod: `npm run deploy`. Dev: `npm run deploy:dev`.
+// Secrets per env: SESSION_SECRET, GOOGLE_CLIENT_ID/SECRET and/or GITHUB_CLIENT_ID/SECRET.
+// vars and bindings are not inherited by envs, so dev repeats them.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "digger",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "digger.example.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "vars": {
+    "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } }
+  },
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "digger" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "digger", "database_id": "<id from: npx wrangler d1 create digger>", "migrations_dir": "migrations" }
+  ],
+  "env": {
+    "dev": {
+      "name": "digger-dev",
+      "workers_dev": true,
+      "routes": [],
+      "vars": {
+        "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } }
+      },
+      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "digger-dev" }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "digger-dev", "database_id": "<id from: npx wrangler d1 create digger-dev>", "migrations_dir": "migrations" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "digger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A private phone web app for listening to and tagging a DJ library",
+  "scripts": {
+    "dev": "wrangler dev --env dev --port 8799",
+    "deploy": "wrangler deploy",
+    "deploy:dev": "wrangler deploy --env dev",
+    "typecheck": "tsc",
+    "icons": "node scripts/icons.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.158.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,114 @@
+# How to run and deploy digger
+
+digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database. You need Node 22, Python 3 with `mutagen`, and `ffmpeg`. The audio script uses the `aac_at` encoder, which exists only in macOS builds of `ffmpeg`. On another system, change `aac_at` to `aac` in `scripts/prepare_samples.py`.
+
+## Set up the config
+
+1. Install the dependencies:
+
+	```
+	npm install
+	python3 -m venv .venv && .venv/bin/pip install mutagen
+	```
+
+2. Copy the example config files. Both copies are gitignored.
+
+	```
+	cp wrangler.example.jsonc wrangler.jsonc
+	cp .dev.vars.example .dev.vars
+	```
+
+3. In `wrangler.jsonc`, set `LOGINS` to the people who may log in. Each key is a user name. Each value holds a Google email, a numeric GitHub user ID, or both:
+
+	```jsonc
+	"LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } }
+	```
+
+	To find a GitHub user ID, run `gh api users/<login> --jq .id`.
+
+## Run it locally
+
+Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Nothing touches your Cloudflare account.
+
+1. Create the local tables:
+
+	```
+	npx wrangler d1 migrations apply digger-dev --local --env dev
+	```
+
+2. Build the track list and the streaming copies from one or more month folders:
+
+	```
+	.venv/bin/python scripts/prepare_samples.py ~/Music/bandcamp/2026-10 ~/Music/bandcamp/2026-11
+	```
+
+	The script writes `.build/library.json` and one `.build/audio/<id>.m4a` per track.
+
+3. Put the files into the local bucket:
+
+	```
+	for f in .build/audio/*.m4a; do
+		npx wrangler r2 object put "digger-dev/audio/$(basename "$f")" --file "$f" --local --env dev
+	done
+	npx wrangler r2 object put digger-dev/library.json --file .build/library.json --local --env dev
+	```
+
+4. Start the dev server:
+
+	```
+	npm run dev
+	```
+
+5. Open http://localhost:8799. With `DEV_LOGIN=true` in `.dev.vars`, the login page shows one **Dev: log in as** button per `LOGINS` user. The dev login works only on a localhost address.
+
+## Deploy to Cloudflare
+
+1. Create the bucket and the database:
+
+	```
+	npx wrangler r2 bucket create digger
+	npx wrangler d1 create digger
+	```
+
+2. Copy the `database_id` that `d1 create` prints into `wrangler.jsonc`. Set `routes` to your own domain, or delete `routes` and set `"workers_dev": true` to use a `workers.dev` address.
+
+3. Create the tables:
+
+	```
+	npx wrangler d1 migrations apply digger --remote
+	```
+
+4. Create an OAuth app with Google, GitHub, or both. Use these callback URLs, with your own host:
+
+	```
+	https://digger.example.com/auth/google/callback
+	https://digger.example.com/auth/github/callback
+	```
+
+	The login page shows a button only for providers that have credentials.
+
+5. Set the secrets. Generate `SESSION_SECRET` with `openssl rand -hex 32`.
+
+	```
+	npx wrangler secret put SESSION_SECRET
+	npx wrangler secret put GOOGLE_CLIENT_ID
+	npx wrangler secret put GOOGLE_CLIENT_SECRET
+	npx wrangler secret put GITHUB_CLIENT_ID
+	npx wrangler secret put GITHUB_CLIENT_SECRET
+	```
+
+6. Upload the audio with the loop from the local steps. Use the bucket name `digger` and replace `--local --env dev` with `--remote`. Upload `library.json` last: the app shows the tracks listed in it, so every listed track has its audio by then.
+
+7. Deploy:
+
+	```
+	npm run deploy
+	```
+
+## Use the dev environment
+
+`wrangler.jsonc` also defines an `env.dev` Worker named `digger-dev`, with its own bucket and database. It gets a `workers.dev` address. Create its resources and secrets the same way, with `--env dev` on every command, and deploy it with `npm run deploy:dev`.
+
+## Change the app icon
+
+Edit `public/icon.svg`, then run `npm run icons` to render the PNG sizes for the manifest and the iOS home screen. An iPhone keeps the old icon on an existing home screen shortcut. Remove the shortcut and add it again to see the new one.

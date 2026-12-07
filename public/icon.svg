@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>digger</title>
+  <rect width="512" height="512" fill="#e2483d"/>
+  <circle cx="256" cy="256" r="176" fill="#17102e"/>
+  <g fill="none" stroke="#33285a" stroke-width="5">
+    <circle cx="256" cy="256" r="150"/><circle cx="256" cy="256" r="126"/><circle cx="256" cy="256" r="102"/>
+  </g>
+  <circle cx="256" cy="256" r="70" fill="#fff4ea"/>
+  <g transform="rotate(35 256 256)" fill="#e2483d">
+    <rect x="248" y="178" width="16" height="64" rx="6"/>
+    <rect x="234" y="172" width="44" height="14" rx="7"/>
+    <path d="M222 240 h68 v22 c0 30 -16 50 -34 62 c-18 -12 -34 -32 -34 -62 z"/>
+  </g>
+</svg>
