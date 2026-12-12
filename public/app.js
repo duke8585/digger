@@ -228,12 +228,18 @@ function wire() {
   audio.addEventListener("pause", () => { $("play").classList.remove("is-playing"); });
   audio.addEventListener("ended", () => step(1));
   audio.addEventListener("loadedmetadata", applySpeed);
+  // iOS can leave a range input in :active after a touch, so track the drag explicitly
+  let seeking = false;
+  const duration = () => (Number.isFinite(audio.duration) ? audio.duration : state.tracks.find((t) => t.id === state.currentId)?.duration || 0);
   audio.addEventListener("timeupdate", () => {
     $("time").textContent = fmt(audio.currentTime);
-    $("dur").textContent = fmt(audio.duration);
-    if (!$("seek").matches(":active")) $("seek").value = (audio.currentTime / audio.duration) * 1000 || 0;
+    $("dur").textContent = fmt(duration());
+    if (!seeking) $("seek").value = (audio.currentTime / duration()) * 1000 || 0;
   });
-  $("seek").addEventListener("input", (e) => { audio.currentTime = (e.target.value / 1000) * audio.duration; });
+  const seek = $("seek");
+  seek.addEventListener("pointerdown", () => { seeking = true; });
+  for (const ev of ["pointerup", "pointercancel", "change"]) seek.addEventListener(ev, () => { seeking = false; });
+  seek.addEventListener("input", (e) => { audio.currentTime = (e.target.value / 1000) * duration(); });
 
   $("speed").addEventListener("input", (e) => { state.speedPct = Number(e.target.value); applySpeed(); });
   const resetSpeed = () => { state.speedPct = 0; applySpeed(); };
