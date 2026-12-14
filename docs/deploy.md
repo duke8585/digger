@@ -1,6 +1,6 @@
 # How to run and deploy digger
 
-digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database. You need Node 22, Python 3 with `mutagen` and `pydantic`, and `ffmpeg`. The audio script uses the `aac_at` encoder, which exists only in macOS builds of `ffmpeg`. On another system, change `aac_at` to `aac` in `scripts/prepare_samples.py`.
+digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database. You need Node 22, Python 3 with `mutagen` and `pydantic`, and `ffmpeg`. The audio script uses the `aac_at` encoder, which exists only in macOS builds of `ffmpeg`. On another system, change `aac_at` to `aac` in `scripts/sync_library.py`.
 
 ## Set up the config
 
@@ -36,22 +36,15 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 	npx wrangler d1 migrations apply digger-dev --local --env dev
 	```
 
-2. Build the track list and the streaming copies from one or more month folders:
+2. Sync the library into the local bucket. The root folder holds the month folders, named like `2026-11`:
 
 	```
-	.venv/bin/python scripts/prepare_samples.py ~/Music/bandcamp/2026-10 ~/Music/bandcamp/2026-11
+	.venv/bin/python scripts/sync_library.py ~/Music/bandcamp --local --env dev
 	```
 
-	The script writes `.build/library.json` and one `.build/audio/<id>.m4a` per track.
+	The script hashes each track, writes `.build/library.json` and one `.build/audio/<id>.m4a` per track, and uploads them. It uploads `library.json` last, and only when every audio upload worked. Add `--months 2026-10 2026-11` to limit the run and `--dry-run` to see what would upload.
 
-3. Put the files into the local bucket:
-
-	```
-	for f in .build/audio/*.m4a; do
-		npx wrangler r2 object put "digger-dev/audio/$(basename "$f")" --file "$f" --local --env dev
-	done
-	npx wrangler r2 object put digger-dev/library.json --file .build/library.json --local --env dev
-	```
+3. Run it again after adding a month. The script skips tracks it has already hashed and uploaded, so a rerun with no new files uploads only `library.json`. It keeps a hash cache and a list of uploaded IDs under `.build/`. If a file is evicted from iCloud, the script asks macOS to download it first.
 
 4. Start the dev server:
 
@@ -97,7 +90,11 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 	npx wrangler secret put GITHUB_CLIENT_SECRET
 	```
 
-6. Upload the audio with the loop from the local steps. Use the bucket name `digger` and replace `--local --env dev` with `--remote`. Upload `library.json` last: the app shows the tracks listed in it, so every listed track has its audio by then.
+6. Sync the library to the production bucket. The script uploads `library.json` last: the app shows the tracks listed in it, so every listed track has its audio by then.
+
+	```
+	.venv/bin/python scripts/sync_library.py ~/Music/bandcamp
+	```
 
 7. Deploy:
 
