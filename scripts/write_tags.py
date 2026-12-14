@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from pathlib import Path
@@ -39,6 +40,11 @@ class Tags(BaseModel):
     def tokens(self) -> list[str]:
         scales = [f"#{k}:{v}" for k, v in (("energy", self.energy), ("mood", self.mood), ("bassweight", self.bassweight)) if v]
         return scales + [f"#{f}" for f in self.free]
+
+
+def library_key(path: Path) -> tuple[str, str]:
+    """macOS hands out file names as NFC or NFD depending on the API, so compare them normalized."""
+    return unicodedata.normalize("NFC", path.parent.name[:7]), unicodedata.normalize("NFC", path.name)
 
 
 class LibraryTrack(BaseModel):
@@ -96,7 +102,7 @@ def frame_text(tags, key: str) -> str:
 
 
 def plan(path: Path, library: dict[tuple[str, str], str], tags: dict[str, Tags], mp3_frame: str) -> Plan:
-    expected = library.get((path.parent.name[:7], path.name))
+    expected = library.get(library_key(path))
     if expected is None:
         return Plan(path=path, status=Status.NOT_IN_LIBRARY)
     actual = audio_id(path)
@@ -149,7 +155,7 @@ def load_library(path: Optional[Path]) -> dict[tuple[str, str], str]:
         path = Path(tempfile.mkdtemp()) / "library.json"
         wrangler("r2", "object", "get", "digger/library.json", "--remote", "--file", str(path))
     tracks = [LibraryTrack.model_validate(t) for t in json.loads(path.read_text())["tracks"]]
-    return {(t.month, t.filename): t.id for t in tracks}
+    return {library_key(Path(t.month) / t.filename): t.id for t in tracks}
 
 
 def main() -> None:
@@ -184,7 +190,7 @@ def main() -> None:
     else:
         for p in changed:
             write(p)
-            if audio_id(p.path) != library[(p.path.parent.name[:7], p.path.name)]:
+            if audio_id(p.path) != library[library_key(p.path)]:
                 sys.exit(f"audio hash changed after write, stopping: {p.path}")
         print("\nChanged files:")
         for p in changed:
