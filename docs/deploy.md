@@ -42,9 +42,9 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 	.venv/bin/python scripts/sync_library.py ~/Music/bandcamp --local --env dev
 	```
 
-	The script hashes each track, writes `.build/library.json` and one `.build/audio/<id>.m4a` per track, and uploads them. It uploads `library.json` last, and only when every audio upload worked. Add `--months 2026-10 2026-11` to limit the run and `--dry-run` to see what would upload.
+	The script hashes each track, writes `.build/library.json` and one `.build/audio/<id>.m4a` per track, and uploads them. It uploads `library.json` last, and only when every audio upload worked. Add `--dry-run` to see what would upload.
 
-3. Run it again after adding a month. The script skips tracks it has already hashed and uploaded, so a rerun with no new files uploads only `library.json`. It keeps a hash cache and a list of uploaded IDs under `.build/`. If a file is evicted from iCloud, the script asks macOS to download it first.
+3. Run it again after adding a month. Every run scans all month folders, because `library.json` must list the whole library. The script skips tracks it has already read and uploaded, so a rerun with no new files uploads only `library.json`. It keeps a track cache and a list of uploaded IDs under `.build/`. If a new or changed file is evicted from iCloud, the script asks macOS to download it first. Files it already knows stay in iCloud.
 
 4. Start the dev server:
 

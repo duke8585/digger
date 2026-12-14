@@ -94,9 +94,8 @@ def materialize(path: Path) -> None:
         time.sleep(1)
 
 
-def month_folders(root: Path, months: list[str] | None) -> list[Path]:
-    dirs = [d for d in sorted(root.iterdir()) if d.is_dir() and MONTH_DIR.match(d.name)]
-    return [d for d in dirs if not months or d.name[:7] in months]
+def month_folders(root: Path) -> list[Path]:
+    return [d for d in sorted(root.iterdir()) if d.is_dir() and MONTH_DIR.match(d.name)]
 
 
 def audio_files(folder: Path) -> list[Path]:
@@ -110,23 +109,26 @@ def audio_files(folder: Path) -> list[Path]:
     return [folder / n for n in sorted(names)]
 
 
-class HashCache:
+class TrackCache:
+    """Tracks keyed by path, size and mtime. A hit needs no download from iCloud, because an evicted file keeps its size and mtime."""
+
     def __init__(self, path: Path):
         self.path = path
         self.lock = threading.Lock()
         self.data: dict[str, dict] = json.loads(path.read_text()) if path.exists() else {}
 
-    def id_for(self, path: Path) -> tuple[str, bool]:
+    def get(self, path: Path) -> Track | None:
         st = path.stat()
-        key = str(path.resolve())
         with self.lock:
-            hit = self.data.get(key)
+            hit = self.data.get(str(path.resolve()))
         if hit and hit["size"] == st.st_size and hit["mtime_ns"] == st.st_mtime_ns:
-            return hit["id"], True
-        tid = audio_id(path)
+            return Track(**hit["track"])
+        return None
+
+    def put(self, path: Path, track: Track) -> None:
+        st = path.stat()
         with self.lock:
-            self.data[key] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "id": tid}
-        return tid, False
+            self.data[str(path.resolve())] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "track": asdict(track)}
 
     def save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -134,15 +136,16 @@ class HashCache:
         tmp.rename(self.path)
 
 
-def read_track(path: Path, cache: HashCache) -> tuple[Track, bool]:
+def read_track(path: Path, cache: TrackCache) -> tuple[Track, bool]:
+    if path.exists() and (hit := cache.get(path)):
+        return hit, True
     materialize(path)
-    tid, cached = cache.id_for(path)
     f = MutagenFile(path)
     tags = f.tags or {}
     comment = read_comment(tags)
     match = BANDCAMP.search(comment)
     track = Track(
-        id=tid,
+        id=audio_id(path),
         title=first(tags, "TIT2") or path.stem,
         artist=first(tags, "TPE1"),
         album=first(tags, "TALB"),
@@ -156,7 +159,8 @@ def read_track(path: Path, cache: HashCache) -> tuple[Track, bool]:
         comment=comment,
         bandcamp_url=match.group(0) if match else None,
     )
-    return track, cached
+    cache.put(path, track)
+    return track, False
 
 
 def put(bucket: str, key: str, file: Path, remote: bool, env: str | None) -> None:
@@ -170,7 +174,6 @@ def put(bucket: str, key: str, file: Path, remote: bool, env: str | None) -> Non
 def main() -> int:
     ap = argparse.ArgumentParser(description="Sync a Bandcamp library of month folders into R2.")
     ap.add_argument("root", type=Path)
-    ap.add_argument("--months", nargs="*", help="only these months, like 2026-10")
     ap.add_argument("--env", choices=["dev"], help="use the dev bucket")
     ap.add_argument("--local", action="store_true", help="write to the local wrangler bucket instead of remote")
     ap.add_argument("--dry-run", action="store_true")
@@ -182,8 +185,8 @@ def main() -> int:
     resume_file = OUT / f"uploaded-{bucket}-{target}.txt"
     (OUT / "audio").mkdir(parents=True, exist_ok=True)
 
-    files = [p for d in month_folders(args.root.expanduser(), args.months) for p in audio_files(d)]
-    cache = HashCache(OUT / "hash-cache.json")
+    files = [p for d in month_folders(args.root.expanduser()) for p in audio_files(d)]
+    cache = TrackCache(OUT / "track-cache.json")
     failures: list[str] = []
     t0 = time.monotonic()
 
@@ -225,6 +228,7 @@ def main() -> int:
 
     def encode(tid: str) -> None:
         try:
+            materialize(src_by_id[tid])
             transcode(src_by_id[tid], OUT / "audio" / f"{tid}.m4a")
         except Exception as e:
             failures.append(f"{tid}: transcode failed: {e}")
