@@ -47,11 +47,11 @@ Working today:
 
 - The phone app: player, tagging, offline queue, login, and home screen install.
 - Two sample months of tracks, uploaded by hand.
+- The sync that writes tags into the files' Comments field, `scripts/write_tags.py`.
 
 Not built yet:
 
 - The script that uploads the full library and each new month.
-- The sync that writes tags into the files' Comments field.
 
 ## Built with
 
@@ -59,6 +59,6 @@ Not built yet:
 - Cloudflare R2, for the audio copies and `library.json`.
 - Cloudflare D1, for the tags.
 - Plain HTML, CSS, and JavaScript on the phone, installed as a home screen web app. No framework and no build step.
-- Python, `ffmpeg`, and `mutagen` on the laptop.
+- Python, `ffmpeg`, `mutagen`, and `pydantic` on the laptop.
 
 To run your own copy, see [How to run and deploy digger](docs/deploy.md).

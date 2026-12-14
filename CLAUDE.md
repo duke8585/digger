@@ -9,6 +9,7 @@ A private phone web app for listening to and tagging a DJ library. Read `README.
 - `public/`: the app. Plain HTML, CSS, and ES modules with no build step. `app.js` holds all client state.
 - `migrations/`: D1 schema. One table, `tags`.
 - `scripts/prepare_samples.py`: hashes, transcodes, and writes `.build/library.json` plus `.build/audio/`.
+- `scripts/write_tags.py`: writes D1 tags into the files' Comments field, matched via `library.json` and verified by audio hash. `--dry-run` prints the diff.
 - `scripts/icons.mjs`: renders the PNG icons from `public/icon.svg`.
 - `fixtures/tags-poc.json`: 12 real tagged tracks with their current Comments, for testing the Comments write-back.
 

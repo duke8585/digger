@@ -1,6 +1,6 @@
 # How to run and deploy digger
 
-digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database. You need Node 22, Python 3 with `mutagen`, and `ffmpeg`. The audio script uses the `aac_at` encoder, which exists only in macOS builds of `ffmpeg`. On another system, change `aac_at` to `aac` in `scripts/prepare_samples.py`.
+digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database. You need Node 22, Python 3 with `mutagen` and `pydantic`, and `ffmpeg`. The audio script uses the `aac_at` encoder, which exists only in macOS builds of `ffmpeg`. On another system, change `aac_at` to `aac` in `scripts/prepare_samples.py`.
 
 ## Set up the config
 
@@ -8,7 +8,7 @@ digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database
 
 	```
 	npm install
-	python3 -m venv .venv && .venv/bin/pip install mutagen
+	python3 -m venv .venv && .venv/bin/pip install mutagen pydantic
 	```
 
 2. Copy the example config files. Both copies are gitignored.
@@ -104,6 +104,24 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 	```
 	npm run deploy
 	```
+
+## Write the tags into the files
+
+`scripts/write_tags.py` reads the tags from D1 and `library.json` from R2, then writes the tags into the Comments field of the files in the month folders you pass. It finds each file in `library.json` by month and filename, and checks the audio hash before it touches the file. A file whose hash differs, or which `library.json` does not list, is skipped and reported. A renamed file counts as not listed.
+
+1. Back up the month folders.
+
+2. Read the diff. The dry run prints the Comments field of each file it would change, before and after:
+
+	```
+	.venv/bin/python scripts/write_tags.py --dry-run ~/Music/bandcamp/2026-10 ~/Music/bandcamp/2026-11
+	```
+
+3. Run it without `--dry-run`. It writes, checks that each file's audio hash is unchanged, and prints the changed files.
+
+4. In Rekordbox, select those files and run **Reload Tag**.
+
+AIFF files get the `COMM` frame. For MP3 files, `--mp3-frame comm|txxx|both` picks the frame, `comm` by default, and leaves the other frame untouched. Running the script again changes nothing until a tag changes. To work offline or on copies, pass `--tags` with the output of `npx wrangler d1 execute digger --remote --json --command "select * from tags"` and `--library` with a local `library.json`.
 
 ## Use the dev environment
 

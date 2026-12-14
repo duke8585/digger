@@ -49,8 +49,6 @@ Three scales are enough to sort a set by feel without turning tagging into homew
 
 ## How tags become Rekordbox Comments
 
-The sync is not built yet. This section describes the format it writes, which the app already previews below the track list.
-
 The sync writes the tags into the Comments field as tokens that Rekordbox can search for:
 
 ```
@@ -59,7 +57,7 @@ The sync writes the tags into the Comments field as tokens that Rekordbox can se
 
 Each token is `#` plus a word, with an optional `:value`. The sync replaces the old tokens and keeps everything else in the field. A Bandcamp link or a personal note in Comments survives every sync. If a file has a scale token that digger does not know, such as `#energy:5`, the sync leaves it in place and reports it.
 
-After the sync, select the tracks in Rekordbox and run **Reload Tag** to read the new Comments.
+The sync is `scripts/write_tags.py`. [How to run and deploy digger](deploy.md) describes how to run it. After the sync, select the tracks in Rekordbox and run **Reload Tag** to read the new Comments.
 
 ## Two phones editing the same track
 
