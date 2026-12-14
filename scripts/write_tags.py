@@ -7,11 +7,13 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 from mutagen import File as MutagenFile
 from mutagen.id3 import COMM, TXXX
 from pydantic import BaseModel, field_validator
+
+from sync_library import audio_id
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO_EXT = {".aiff", ".aif", ".mp3"}
@@ -23,9 +25,9 @@ TXXX_KEY = "TXXX:comment"
 
 class Tags(BaseModel):
     id: str
-    energy: Literal[1, 2, 3] | None = None
-    mood: Literal["warm", "cold"] | None = None
-    bassweight: Literal[1, 2, 3] | None = None
+    energy: Optional[Literal[1, 2, 3]] = None
+    mood: Optional[Literal["warm", "cold"]] = None
+    bassweight: Optional[Literal[1, 2, 3]] = None
     free: list[str] = []
     updated_at: int
 
@@ -65,14 +67,6 @@ class Plan(BaseModel):
     status: Status
     detail: str = ""
     edits: list[FrameEdit] = []
-
-
-def audio_id(path: Path) -> str:
-    out = subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a", "-f", "hash", "-hash", "sha256", "-"],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip()
-    return out.removeprefix("SHA256=")[:16]
 
 
 def rewrite(comment: str, tags: Tags) -> tuple[str, list[str]]:
@@ -141,7 +135,7 @@ def wrangler(*args: str) -> str:
     return subprocess.run(["npx", "wrangler", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
-def load_tags(path: Path | None) -> dict[str, Tags]:
+def load_tags(path: Optional[Path]) -> dict[str, Tags]:
     if path:
         raw = json.loads(path.read_text())
     else:
@@ -150,7 +144,7 @@ def load_tags(path: Path | None) -> dict[str, Tags]:
     return {r["id"]: Tags.model_validate(r) for r in rows}
 
 
-def load_library(path: Path | None) -> dict[tuple[str, str], str]:
+def load_library(path: Optional[Path]) -> dict[tuple[str, str], str]:
     if path is None:
         path = Path(tempfile.mkdtemp()) / "library.json"
         wrangler("r2", "object", "get", "digger/library.json", "--remote", "--file", str(path))
