@@ -46,13 +46,9 @@ The full story, with the ID scheme, the tag format, conflict handling, and cost,
 Working today:
 
 - The phone app: player, tagging, offline queue, login, and home screen install.
-- Two sample months of tracks, uploaded by hand.
+- The whole library in R2, uploaded by `scripts/sync_library.py`.
 - The sync that writes tags into the files' Comments field, `scripts/write_tags.py`.
 - The sync that mirrors tags into Rekordbox playlists for the XDJ, `scripts/sync_playlists.py`.
-
-Not built yet:
-
-- The script that uploads the full library and each new month.
 
 ## Built with
 

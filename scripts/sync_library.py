@@ -16,7 +16,7 @@ from mutagen import File as MutagenFile
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / ".build"
-AUDIO_EXT = {".aiff", ".aif", ".mp3"}
+AUDIO_EXT = {".aiff", ".aif", ".mp3", ".m4a"}
 BANDCAMP = re.compile(r"https?://[a-z0-9-]+\.bandcamp\.com\S*")
 MONTH_DIR = re.compile(r"^\d{4}-\d{2}")
 SF_DATALESS = 0x40000000
@@ -72,7 +72,7 @@ def first(tags, *keys: str) -> str:
 
 
 def read_comment(tags) -> str:
-    return first(tags, "COMM::eng", "TXXX:comment")
+    return first(tags, "COMM::eng", "TXXX:comment", "\xa9cmt")
 
 
 def placeholder(path: Path) -> Path:
@@ -159,9 +159,9 @@ def read_track(path: Path, cache: TrackCache) -> tuple[Track, bool]:
     match = BANDCAMP.search(comment)
     track = Track(
         id=audio_id(path),
-        title=first(tags, "TIT2") or path.stem,
-        artist=first(tags, "TPE1"),
-        album=first(tags, "TALB"),
+        title=first(tags, "TIT2", "\xa9nam") or path.stem,
+        artist=first(tags, "TPE1", "\xa9ART"),
+        album=first(tags, "TALB", "\xa9alb"),
         label="",
         bpm=None,
         key=None,
