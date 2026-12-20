@@ -94,6 +94,11 @@ def materialize(path: Path) -> None:
         time.sleep(1)
 
 
+def evict(path: Path) -> None:
+    """Hand a file back to iCloud, so a full sync never holds more than the files in flight."""
+    subprocess.run(["brctl", "evict", str(path)], capture_output=True)
+
+
 def month_folders(root: Path) -> list[Path]:
     return [d for d in sorted(root.iterdir()) if d.is_dir() and MONTH_DIR.match(d.name)]
 
@@ -129,8 +134,14 @@ class TrackCache:
         st = path.stat()
         with self.lock:
             self.data[str(path.resolve())] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "track": asdict(track)}
+            if len(self.data) % 25 == 0:
+                self._save()
 
     def save(self) -> None:
+        with self.lock:
+            self._save()
+
+    def _save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, indent=1))
         tmp.rename(self.path)
@@ -189,10 +200,22 @@ def main() -> int:
     cache = TrackCache(OUT / "track-cache.json")
     failures: list[str] = []
     t0 = time.monotonic()
+    uploaded = set(resume_file.read_text().split()) if resume_file.exists() else set()
+    started: set[str] = set()
+    started_lock = threading.Lock()
 
     def load(p: Path):
+        # download, hash, transcode and evict in one pass, so the disk holds only the files in flight
         try:
+            was_evicted = is_evicted(p)
             track, cached = read_track(p, cache)
+            with started_lock:
+                first_of_id = track.id not in started
+                started.add(track.id)
+            if not cached and not args.dry_run and track.id not in uploaded and first_of_id:
+                transcode(p, OUT / "audio" / f"{track.id}.m4a")
+            if was_evicted:
+                evict(p)
             return p, track, cached
         except Exception as e:
             failures.append(f"{p}: {e}")
@@ -209,7 +232,6 @@ def main() -> int:
     for p, t, _ in loaded:
         src_by_id.setdefault(t.id, p)
 
-    uploaded = set(resume_file.read_text().split()) if resume_file.exists() else set()
     todo = [i for i in sorted(src_by_id) if i not in uploaded]
     to_transcode = [i for i in todo if not (OUT / "audio" / f"{i}.m4a").exists()]
     print(f"{len(src_by_id)} unique ids, {len(src_by_id) - len(todo)} already uploaded to {bucket} ({target}), "
@@ -228,8 +250,11 @@ def main() -> int:
 
     def encode(tid: str) -> None:
         try:
+            was_evicted = is_evicted(src_by_id[tid])
             materialize(src_by_id[tid])
             transcode(src_by_id[tid], OUT / "audio" / f"{tid}.m4a")
+            if was_evicted:
+                evict(src_by_id[tid])
         except Exception as e:
             failures.append(f"{tid}: transcode failed: {e}")
 
