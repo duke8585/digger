@@ -102,6 +102,17 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 	npm run deploy
 	```
 
+## Add a month of purchases
+
+`scripts/monthly.py` runs one month end to end. It downloads the month's purchases as AIFF with [bandcamp-downloader](https://github.com/duke8585/bandcamp-downloader) into `.build/loaded/<YYYY-MM>`, flattens them to audio files only (aiff, mp3, m4a), moves the folder into the iCloud `bandcamp_exports` folder, then runs `sync_library.py`, which hashes and uploads only the new files.
+
+```
+.venv/bin/python scripts/monthly.py            # the previous month
+.venv/bin/python scripts/monthly.py 2026-11    # a given month
+```
+
+It expects the downloader checkout in `~/devel/bandcamp-downloader` (`--downloader` changes that) and runs it by path, so the downloader keeps its own Python and dependencies. A name clash between two albums becomes `<stem> (<folder>).aiff`, and a leading dot is dropped because Finder hides such files and `sync_library.py` skips them. It refuses to run when the month already has files in `.build/loaded/` or in iCloud, so months never mix. `--skip-download` reuses an earlier download, `--no-move` and `--no-sync` stop early.
+
 ## Write the tags into the files
 
 `scripts/write_tags.py` reads the tags from D1 and `library.json` from R2, then writes the tags into the Comments field of the files in the month folders you pass. It finds each file in `library.json` by month and filename, and checks the audio hash before it touches the file. A file whose hash differs, or which `library.json` does not list, is skipped and reported. A renamed file counts as not listed.
