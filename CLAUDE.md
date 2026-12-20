@@ -8,7 +8,7 @@ A private phone web app for listening to and tagging a DJ library. Read `README.
 - `worker/auth.ts`, `worker/session.ts`: Google and GitHub login, allowlist from `LOGINS`, HMAC-signed cookies `digger_session` and `digger_oauth_state`. Copied from the worg project. Keep the two in step when fixing a bug in either.
 - `public/`: the app. Plain HTML, CSS, and ES modules with no build step. `app.js` holds all client state.
 - `migrations/`: D1 schema. One table, `tags`.
-- `scripts/sync_library.py`: hashes, transcodes, and uploads the library from the month folders to R2, then uploads `library.json` last. It writes `.build/library.json` and `.build/audio/`. `--env dev` and `--local` pick the bucket.
+- `scripts/sync_library.py`: hashes, transcodes, and uploads the library from the month folders to R2, then uploads `library.json` last. It writes `.build/library.json` and `.build/audio/`, and deletes each m4a once it is uploaded. `--env dev` and `--local` pick the bucket.
 - `scripts/write_tags.py`: writes D1 tags into the files' Comments field, matched via `library.json` and verified by audio hash. `--dry-run` prints the diff.
 - `scripts/sync_playlists.py`: mirrors D1 tags into Rekordbox `master.db` as playlists in a `digger` folder, under a lock, with Rekordbox closed, after a backup, checked after the commit. Tests in `tests/`.
 - `scripts/icons.mjs`: renders the PNG icons from `public/icon.svg`.

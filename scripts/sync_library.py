@@ -268,6 +268,7 @@ def main() -> int:
             return
         with lock, resume_file.open("a") as fh:
             fh.write(tid + "\n")
+        (OUT / "audio" / f"{tid}.m4a").unlink()
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         list(pool.map(encode, to_transcode))
