@@ -53,8 +53,10 @@ def transcode(src: Path, dst: Path) -> None:
     if dst.exists():
         return
     tmp = dst.with_suffix(".part.m4a")
+    # aac_at refuses sample rates above 48 kHz, and some purchases are 96 kHz
+    resample = ["-ar", "48000"] if MutagenFile(src).info.sample_rate > 48000 else []
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a", "-c:a", "aac_at", "-b:a", "128k",
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a", *resample, "-c:a", "aac_at", "-b:a", "128k",
          "-movflags", "+faststart", str(tmp)],
         check=True,
     )
