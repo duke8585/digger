@@ -48,6 +48,7 @@ Working today:
 - The phone app: player, tagging, offline queue, login, and home screen install.
 - Two sample months of tracks, uploaded by hand.
 - The sync that writes tags into the files' Comments field, `scripts/write_tags.py`.
+- The sync that mirrors tags into Rekordbox playlists for the XDJ, `scripts/sync_playlists.py`.
 
 Not built yet:
 

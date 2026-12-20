@@ -120,6 +120,22 @@ Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Not
 
 AIFF files get the `COMM` frame. For MP3 files, `--mp3-frame comm|txxx|both` picks the frame, `comm` by default, and leaves the other frame untouched. Running the script again changes nothing until a tag changes. To work offline or on copies, pass `--tags` with the output of `npx wrangler d1 execute digger --remote --json --command "select * from tags"` and `--library` with a local `library.json`.
 
+## Mirror the tags into Rekordbox playlists
+
+`scripts/sync_playlists.py` writes the tags into Rekordbox's own database, `master.db`, as playlists in a `digger` folder: one per value (`energy 2`, `mood warm`, `bass 1`) and one per free tag (`#dubby`). Playlists reach the XDJ through a normal USB export, which Comments and My Tags do not. It needs `pyrekordbox` and `sqlcipher3-wheels` in the venv.
+
+1. Quit Rekordbox. The script refuses to run while it is open.
+
+2. Read the plan:
+
+	```
+	.venv/bin/python scripts/sync_playlists.py --dry-run
+	```
+
+3. Run it without `--dry-run`. It takes a lock, copies `master.db` and `masterPlaylists6.xml` to `~/Library/Application Support/digger/rekordbox-backups/` (the last 30 are kept), writes in one commit, then checks the database: `integrity_check`, the `digger` playlists equal the plan, and nothing outside the folder changed. A failed check restores the copy.
+
+The script owns the playlists in `digger` whose names look like its own. Other playlists you put in that folder are kept. Running it again changes nothing until a tag changes. `--db`, `--tags`, `--library`, and `--backup-dir` let it run on copies. The tests run on a copy of a real database: `DIGGER_RB_DB=~/Library/Pioneer/rekordbox/master.db .venv/bin/pytest tests`.
+
 ## Use the dev environment
 
 `wrangler.jsonc` also defines an `env.dev` Worker named `digger-dev`, with its own bucket and database. It gets a `workers.dev` address. Create its resources and secrets the same way, with `--env dev` on every command, and deploy it with `npm run deploy:dev`.
