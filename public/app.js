@@ -113,6 +113,9 @@ function renderList() {
       return head + (closed ? "" : byMonth.get(m).map(rowHtml).join(""));
     })
     .join("");
+  const allClosed = months.length > 0 && months.every((m) => state.closedMonths.has(m));
+  $("fold-all").textContent = allClosed ? "<>" : "><";
+  $("fold-all").setAttribute("aria-label", allClosed ? "Expand all" : "Collapse all");
   renderStatus();
 }
 
@@ -212,6 +215,13 @@ function wire() {
     }
     const row = e.target.closest(".row");
     if (row) play(row.dataset.id);
+  });
+  $("fold-all").addEventListener("click", () => {
+    const months = [...new Set(state.visible.map((t) => t.month))];
+    const allClosed = months.every((m) => state.closedMonths.has(m));
+    for (const m of months) allClosed ? state.closedMonths.delete(m) : state.closedMonths.add(m);
+    store.set("closedMonths", [...state.closedMonths]);
+    renderList();
   });
   $("search").addEventListener("input", (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); });
   $("only-untagged").addEventListener("click", (e) => {

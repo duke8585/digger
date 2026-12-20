@@ -134,10 +134,10 @@ input { font: inherit; color: inherit; }
 #prev { margin-left: -4px; }
 #speed { margin-left: 4px; }
 #deck.collapsed .speed { display: flex; }
-#deck.collapsed #speed, #deck.collapsed #speed-reset, #deck.collapsed #range { display: none; }
 /* transport icons: inline SVG instead of glyphs, which iOS renders as emoji */
 .speed .ghost, .play { display: inline-grid; place-items: center; padding: 0; }
 .ghost svg { width: 20px; height: 20px; fill: var(--text); }
 .play svg { width: 18px; height: 18px; fill: var(--accent-text); }
 .play .i-pause, .play.is-playing .i-play { display: none; }
 .play.is-playing .i-pause { display: block; }
+.fold { font: 13px ui-monospace, Menlo, monospace; letter-spacing: -.05em; }
