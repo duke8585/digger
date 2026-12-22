@@ -109,8 +109,10 @@ function renderList() {
   $("list").innerHTML = months
     .map((m) => {
       const closed = state.closedMonths.has(m);
-      const head = `<button class="month${closed ? " closed" : ""}" data-month="${m}"><span>${m} · ${byMonth.get(m).length}</span></button>`;
-      return head + (closed ? "" : byMonth.get(m).map(rowHtml).join(""));
+      const tracks = byMonth.get(m);
+      const tagged = tracks.filter((t) => isTagged(tagsOf(t.id))).length;
+      const head = `<button class="month${closed ? " closed" : ""}" data-month="${m}"><span>${m} · ${tagged}/${tracks.length} tagged</span></button>`;
+      return head + (closed ? "" : tracks.map(rowHtml).join(""));
     })
     .join("");
   const allClosed = months.length > 0 && months.every((m) => state.closedMonths.has(m));
