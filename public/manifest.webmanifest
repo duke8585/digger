@@ -1,7 +1,9 @@
 {
   "name": "Digger",
   "short_name": "Digger",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#111114",
   "theme_color": "#111114",
