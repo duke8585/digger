@@ -15,7 +15,7 @@ for (const [name, size] of [
 ]) {
   await sharp(svg, { density: 72 * (size / 512) * 4 })
     .resize(size, size)
-    .flatten({ background: "#e2483d" })
+    .flatten({ background: "#111114" })
     .png()
     .toFile(out(name));
   console.log(name, size);
