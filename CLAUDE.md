@@ -12,6 +12,7 @@ A private phone web app for listening to and tagging a DJ library. Read `README.
 - `scripts/monthly.py`: one month end to end. Downloads purchases with the bandcamp-downloader checkout (by path), flattens to audio files, moves the folder into iCloud, then runs `sync_library.py`.
 - `scripts/write_tags.py`: writes D1 tags into the files' Comments field, matched via `library.json` and verified by audio hash. `--dry-run` prints the diff.
 - `scripts/sync_playlists.py`: mirrors D1 tags into Rekordbox `master.db` as playlists in a `digger` folder, under a lock, with Rekordbox closed, after a backup, checked after the commit. Tests in `tests/`.
+- `scripts/sync_mytags.py`: mirrors D1 tags into Rekordbox `master.db` as native My Tags in one `digger` column (renaming an unused `Untitled Column` on first run), under the same lock/backup/verify contract. Tests in `tests/`.
 - `scripts/icons.mjs`: renders the PNG icons from `public/icon.svg`.
 - `fixtures/tags-poc.json`: 12 real tagged tracks with their current Comments, for testing the Comments write-back.
 
