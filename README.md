@@ -49,6 +49,7 @@ Working today:
 - The whole library in R2, uploaded by `scripts/sync_library.py`.
 - The sync that writes tags into the files' Comments field, `scripts/write_tags.py`.
 - The sync that mirrors tags into Rekordbox playlists for the XDJ, `scripts/sync_playlists.py`.
+- The sync that mirrors tags into Rekordbox native My Tags across its four columns (`energy`, `mood`, `bass`, `tags`), `scripts/sync_mytags.py`.
 
 ## Built with
 

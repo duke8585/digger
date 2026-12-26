@@ -147,6 +147,26 @@ AIFF files get the `COMM` frame. For MP3 files, `--mp3-frame comm|txxx|both` pic
 
 The script owns the playlists in `digger` whose names look like its own. Other playlists you put in that folder are kept. Running it again changes nothing until a tag changes. `--db`, `--tags`, `--library`, and `--backup-dir` let it run on copies. The tests run on a copy of a real database: `DIGGER_RB_DB=~/Library/Pioneer/rekordbox/master.db .venv/bin/pytest tests`.
 
+## Mirror the tags into Rekordbox My Tags
+
+`scripts/sync_mytags.py` writes the tags into Rekordbox's native My Tags (`djmdMyTag` / `djmdSongMyTag` in `master.db`) across its four columns: `energy` (`energy 1..3`), `mood` (`mood warm`, `mood cold`), `bass` (`bass 1..3`), and `tags` (`#free` tags). That lets Rekordbox's Track Filter show all four side-by-side and combine cross-column `AND` with per-column `OR`. On the first run it claims unused factory columns (`Genre`, `Components`, `Situation`, `Untitled Column`) — and migrates a legacy `digger` column into `tags` — removing unused factory placeholder tags while refusing to overwrite any column with existing non-digger tagged tracks. It uses the same lock, Rekordbox-closed check, backup, single commit, and post-commit verification as `sync_playlists.py`, and enforces Rekordbox's 50-tag-per-column limit.
+
+1. Quit Rekordbox. The script refuses to run while it is open.
+
+2. Read the plan:
+
+	```
+	.venv/bin/python scripts/sync_mytags.py --dry-run
+	```
+
+3. Run it without `--dry-run`:
+
+	```
+	.venv/bin/python scripts/sync_mytags.py
+	```
+
+Any custom tags (or factory tags that have tracks assigned) are kept untouched alongside digger's tags.
+
 ## Use the dev environment
 
 `wrangler.jsonc` also defines an `env.dev` Worker named `digger-dev`, with its own bucket and database. It gets a `workers.dev` address. Create its resources and secrets the same way, with `--env dev` on every command, and deploy it with `npm run deploy:dev`.
