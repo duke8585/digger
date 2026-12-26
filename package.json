@@ -8,7 +8,9 @@
     "dev": "wrangler dev --env dev --port 8799",
     "deploy": "wrangler deploy",
     "deploy:dev": "wrangler deploy --env dev",
+    "check": "tsc",
     "typecheck": "tsc",
+    "test": "node --test tests/worker.test.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {

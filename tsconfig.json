@@ -1,1 +1,1 @@
-{ "compilerOptions": { "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "strict": true, "lib": ["es2022"], "noEmit": true, "types": ["@cloudflare/workers-types"] }, "include": ["worker"] }
+{ "compilerOptions": { "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "allowImportingTsExtensions": true, "strict": true, "lib": ["es2022"], "noEmit": true, "types": ["@cloudflare/workers-types"] }, "include": ["worker"] }

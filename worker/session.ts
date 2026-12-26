@@ -57,21 +57,33 @@ async function macMatches(secret: string, label: string, data: string, given: st
 
 const nowS = (nowMs: number): number => Math.floor(nowMs / 1000);
 
-/** `<user>.<expiry unix seconds>.<hmac>` */
-export async function signSession(secret: string, user: User, nowMs: number = Date.now()): Promise<string> {
-  const payload = `${user}.${nowS(nowMs) + SESSION_MAX_AGE_S}`;
+export const AUTH_PROVIDERS = ["google", "github", "dev"] as const;
+export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
+
+/** `<user>.<provider>.<expiry unix seconds>.<hmac>` (also accepts legacy 3-part cookies without provider). */
+export async function signSession(secret: string, user: User, nowMs: number = Date.now(), provider?: AuthProvider): Promise<string> {
+  const exp = nowS(nowMs) + SESSION_MAX_AGE_S;
+  const payload = provider ? `${user}.${provider}.${exp}` : `${user}.${exp}`;
   return `${payload}.${await mac(secret, "digger-session.v1", payload)}`;
 }
 
-const SESSION_RE = new RegExp(`^(${USER_ID_PATTERN})\\.(\\d{1,12})\\.([A-Za-z0-9_-]{43})$`);
+const SESSION_V2_RE = new RegExp(`^(${USER_ID_PATTERN})\\.(google|github|dev)\\.(\\d{1,12})\\.([A-Za-z0-9_-]{43})$`);
+const SESSION_V1_RE = new RegExp(`^(${USER_ID_PATTERN})\\.(\\d{1,12})\\.([A-Za-z0-9_-]{43})$`);
 
-export type VerifiedSession = { user: User; expiresS: number };
+export type VerifiedSession = { user: User; provider: AuthProvider | null; expiresS: number };
 
 export async function verifySession(value: string | undefined, secret: string | undefined, nowMs: number = Date.now()): Promise<VerifiedSession | null> {
-  const m = secret ? value?.match(SESSION_RE) : null;
-  if (!m || Number(m[2]) <= nowS(nowMs)) return null;
-  if (!(await macMatches(secret!, "digger-session.v1", `${m[1]}.${m[2]}`, m[3]!))) return null;
-  return { user: m[1]!, expiresS: Number(m[2]) };
+  if (!secret || !value) return null;
+  const v2 = value.match(SESSION_V2_RE);
+  if (v2) {
+    if (Number(v2[3]) <= nowS(nowMs)) return null;
+    if (!(await macMatches(secret, "digger-session.v1", `${v2[1]}.${v2[2]}.${v2[3]}`, v2[4]!))) return null;
+    return { user: v2[1]!, provider: v2[2] as AuthProvider, expiresS: Number(v2[3]) };
+  }
+  const v1 = value.match(SESSION_V1_RE);
+  if (!v1 || Number(v1[2]) <= nowS(nowMs)) return null;
+  if (!(await macMatches(secret, "digger-session.v1", `${v1[1]}.${v1[2]}`, v1[3]!))) return null;
+  return { user: v1[1]!, provider: null, expiresS: Number(v1[2]) };
 }
 
 export const renewalDue = (s: VerifiedSession, nowMs: number = Date.now()): boolean => s.expiresS - nowS(nowMs) < SESSION_MAX_AGE_S - SESSION_RENEW_AFTER_S;

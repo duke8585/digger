@@ -15,7 +15,31 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <section id="deck" hidden><div class="deck-inner">
+  <div id="top" class="chrome-sticky">
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <a id="brand" class="brand" href="#top" aria-label="Digger: back to top">
+          <img src="/icon.svg" alt="" width="22" height="22" class="brand-mark">
+          <span>Digger</span>
+        </a>
+        <div class="top-right">
+          <span id="top-user" class="top-user" hidden></span>
+          <a id="top-github" class="top-icon" target="_blank" rel="noreferrer" aria-label="Digger on GitHub" title="Digger on GitHub" hidden>
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+            </svg>
+          </a>
+          <button id="settings-btn" type="button" class="top-icon" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-sheet" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section id="deck" hidden><div class="deck-inner">
     <div class="now">
       <div class="now-text">
         <div id="now-title" class="now-title"></div>
@@ -48,12 +72,13 @@
       </div>
     </div>
   </div></section>
+  </div>
 
-  <div class="page"><header class="bar">
+  <div class="page"><div class="bar">
     <input id="search" type="search" placeholder="Search artist, title, album, month" autocomplete="off">
     <button id="only-untagged" class="pill" aria-pressed="false">Hide tagged</button>
     <button id="fold-all" class="pill fold" aria-label="Collapse all">&gt;&lt;</button>
-  </header>
+  </div>
   <div id="status" class="status"></div>
   <main id="list"></main>
   <details class="preview">
@@ -62,6 +87,55 @@
     <div class="cmt"><span class="cmt-label">after sync</span><code id="cmt-after"></code></div>
   </details>
   </div>
+
+  <dialog id="settings-sheet" class="sheet" aria-labelledby="settings-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="settings-title">Settings</h2>
+        <button id="settings-close" type="button" class="top-icon" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <div class="sheet-scope">Account</div>
+          <div class="sheet-card">
+            <div class="sheet-row">
+              <span class="sheet-label">Signed in as</span>
+              <span id="settings-user" class="sheet-val">—</span>
+            </div>
+            <div class="sheet-row">
+              <span class="sheet-label">Login provider</span>
+              <span id="settings-provider" class="sheet-val">—</span>
+            </div>
+            <div id="settings-account-actions" class="sheet-actions" hidden>
+              <button id="settings-retry-me" type="button" class="sheet-btn" hidden>Retry loading account</button>
+              <a id="settings-relogin" class="sheet-btn sheet-btn-accent" href="/login" hidden>Sign in again</a>
+            </div>
+            <form id="settings-logout-form" method="post" action="/logout" class="sheet-logout">
+              <button type="submit" class="sheet-btn">Sign out</button>
+            </form>
+          </div>
+        </section>
+        <section class="sheet-section">
+          <div class="sheet-scope">This device · Library &amp; sync</div>
+          <div class="sheet-card">
+            <div class="sheet-row">
+              <span class="sheet-label">Library</span>
+              <span id="settings-library" class="sheet-val">Loading…</span>
+            </div>
+            <div class="sheet-row">
+              <span class="sheet-label">Tag sync</span>
+              <span id="settings-sync" class="sheet-val">—</span>
+            </div>
+            <p class="sheet-note">Tags save to Cloudflare D1 when online and queue locally on this device while offline. Audio streams from R2; Rekordbox Comments and playlists sync from the laptop scripts.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
 
   <audio id="audio" preload="metadata"></audio>
   <script src="/app.js" type="module"></script>

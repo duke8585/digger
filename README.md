@@ -21,6 +21,7 @@ digger moves the listening and the tagging to the phone. You open the app from t
 - Hide the tracks you already tagged, so the list shows only what is left to dig through.
 - Keep tagging without a connection. Changes wait on the phone and save when the network is back.
 - Search by artist, title, album, or month, and fold away months you are done with.
+- Check who is signed in, sign out, or inspect library and offline sync status from the top-bar Settings sheet (and optionally jump to the source repository when `REPO_URL` is configured).
 
 ## How the data moves
 

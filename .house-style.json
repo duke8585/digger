@@ -1,0 +1,9 @@
+{
+  "tier": "personal",
+  "waivers": [
+    {
+      "rule": "mcp-server",
+      "why": "MCP server intentionally deferred for now"
+    }
+  ]
+}
