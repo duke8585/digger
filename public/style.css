@@ -113,7 +113,7 @@ input { font: inherit; color: inherit; }
 .status { padding: 0 16px 6px; color: var(--muted); font-size: 12px; }
 .status a { color: var(--accent); text-decoration: underline; }
 
-.month { display: flex; justify-content: space-between; width: 100%; cursor: pointer; padding: 14px 16px 6px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; background: var(--bg); }
+.month { display: flex; justify-content: space-between; width: 100%; cursor: pointer; padding: 14px 16px 6px; color: var(--muted); font-size: 12px; background: var(--bg); }
 .row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); cursor: pointer; }
 .row.playing { background: #201a12; }
 .row-main { flex: 1; min-width: 0; }
@@ -126,6 +126,8 @@ input { font: inherit; color: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .month::after { content: "▾"; }
 .month.closed::after { content: "▸"; }
+.month.empty { cursor: default; }
+.month.empty::after { content: none; }
 .seg button small { display: block; font-size: 10px; opacity: .6; }
 @media (min-width: 700px) {
   .seg { flex: 0 1 420px; }

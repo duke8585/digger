@@ -294,28 +294,36 @@ function renderStatus() {
   renderSettings();
 }
 
-function matches(track) {
-  if (state.onlyUntagged && track.id !== state.currentId && isTagged(tagsOf(track.id))) return false;
+function matchesQuery(track) {
   if (!state.query) return true;
   const hay = `${track.title} ${track.artist} ${track.album} ${track.month} ${track.filename}`.toLowerCase();
   return state.query.split(/\s+/).every((w) => hay.includes(w));
 }
 
+const isHidden = (track) => state.onlyUntagged && track.id !== state.currentId && isTagged(tagsOf(track.id));
+
 function renderList() {
-  state.visible = state.tracks.filter(matches);
-  const byMonth = Map.groupBy(state.visible, (t) => t.month);
-  const months = [...byMonth.keys()].sort().reverse();
-  state.visible = months.flatMap((m) => byMonth.get(m));
+  const matched = state.tracks.filter(matchesQuery);
+  const byMonthAll = Map.groupBy(matched, (t) => t.month);
+  const byMonth = Map.groupBy(matched.filter((t) => !isHidden(t)), (t) => t.month);
+  const months = [...byMonthAll.keys()].sort().reverse();
+  state.visible = months.flatMap((m) => byMonth.get(m) ?? []);
   $("list").innerHTML = months
     .map((m) => {
       const closed = state.closedMonths.has(m);
-      const tracks = byMonth.get(m);
-      const tagged = tracks.filter((t) => isTagged(tagsOf(t.id))).length;
-      const head = `<button class="month${closed ? " closed" : ""}" data-month="${m}"><span>${m} · ${tagged}/${tracks.length} tagged</span></button>`;
+      const all = byMonthAll.get(m);
+      const tracks = byMonth.get(m) ?? [];
+      const tagged = all.filter((t) => isTagged(tagsOf(t.id))).length;
+      const hidden = all.length - tracks.length;
+      const hiddenNote = hidden ? ` (${hidden} hidden)` : "";
+      const label = `<span>${m} · ${tagged}/${all.length} tagged${hiddenNote}</span>`;
+      if (tracks.length === 0) return `<div class="month empty">${label}</div>`;
+      const head = `<button class="month${closed ? " closed" : ""}" data-month="${m}">${label}</button>`;
       return head + (closed ? "" : tracks.map(rowHtml).join(""));
     })
     .join("");
-  const allClosed = months.length > 0 && months.every((m) => state.closedMonths.has(m));
+  const expandable = [...byMonth.keys()];
+  const allClosed = expandable.length > 0 && expandable.every((m) => state.closedMonths.has(m));
   $("fold-all").textContent = allClosed ? "<>" : "><";
   $("fold-all").setAttribute("aria-label", allClosed ? "Expand all" : "Collapse all");
   renderStatus();
@@ -423,7 +431,7 @@ function wire() {
   });
 
   $("list").addEventListener("click", (e) => {
-    const month = e.target.closest(".month");
+    const month = e.target.closest("button.month");
     if (month) {
       const m = month.dataset.month;
       state.closedMonths.has(m) ? state.closedMonths.delete(m) : state.closedMonths.add(m);
