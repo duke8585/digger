@@ -149,7 +149,7 @@ The script owns the playlists in `digger` whose names look like its own. Other p
 
 ## Mirror the tags into Rekordbox My Tags
 
-`scripts/sync_mytags.py` writes the tags into Rekordbox's native My Tags (`djmdMyTag` / `djmdSongMyTag` in `master.db`) inside a single `digger` column, leaving your other three My Tag columns untouched. On the first run it renames an unused `Untitled Column` to `digger` (or use `--column <name>` to target a specific column). It uses the same lock, Rekordbox-closed check, backup, single commit, and post-commit verification as `sync_playlists.py`, and enforces Rekordbox's 50-tag-per-column limit.
+`scripts/sync_mytags.py` writes the tags into Rekordbox's native My Tags (`djmdMyTag` / `djmdSongMyTag` in `master.db`) across its four columns: `energy` (`energy 1..3`), `mood` (`mood warm`, `mood cold`), `bass` (`bass 1..3`), and `tags` (`#free` tags). That lets Rekordbox's Track Filter show all four side-by-side and combine cross-column `AND` with per-column `OR`. On the first run it claims unused factory columns (`Genre`, `Components`, `Situation`, `Untitled Column`) — and migrates a legacy `digger` column into `tags` — removing unused factory placeholder tags while refusing to overwrite any column with existing non-digger tagged tracks. It uses the same lock, Rekordbox-closed check, backup, single commit, and post-commit verification as `sync_playlists.py`, and enforces Rekordbox's 50-tag-per-column limit.
 
 1. Quit Rekordbox. The script refuses to run while it is open.
 
@@ -165,7 +165,7 @@ The script owns the playlists in `digger` whose names look like its own. Other p
 	.venv/bin/python scripts/sync_mytags.py
 	```
 
-Tags in the `digger` column whose names don't match digger's format (`energy 1..3`, `mood warm/cold`, `bass 1..3`, `#tag`) are kept untouched, along with their track assignments.
+Any custom tags (or factory tags that have tracks assigned) are kept untouched alongside digger's tags.
 
 ## Use the dev environment
 

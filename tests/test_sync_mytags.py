@@ -19,7 +19,7 @@ from sqlalchemy import text
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import sync_mytags as sm  # noqa: E402
-from sync_mytags import MAX_TAGS_PER_COLUMN, Plan, SyncError, Tags, diff  # noqa: E402
+from sync_mytags import COLUMNS, MAX_TAGS_PER_COLUMN, ColumnPlan, SyncError, Tags, Track, desired_by_column, diff_column  # noqa: E402
 
 BASE = "/Users/x/iCloudDrive/bandcamp_exports"
 
@@ -31,41 +31,61 @@ def tag(id_, energy=None, mood=None, bass=None, free=()):
 # -- unit tests --------------------------------------------------------------------------------
 
 
-def test_diff_no_change_is_empty():
-    current = {"energy 1": {"1"}, "#acid": {"1", "2"}}
-    want = {"energy 1": ["1"], "#acid": ["1", "2"]}
-    assert diff(current, want).empty()
+def test_desired_by_column_splits_dimensions_in_order():
+    tracks = [Track(content_id="2", path=f"{BASE}/2026-11/b.aiff"), Track(content_id="1", path=f"{BASE}/2026-11/a.aiff")]
+    library = {("2026-11", "a.aiff"): "A", ("2026-11", "b.aiff"): "B"}
+    tags = {"A": tag("A", energy=2, mood="cold", free=["zz", "acid"]), "B": tag("B", energy=1, bass=3)}
+    want = desired_by_column(tracks, library, tags)
+    assert want == {
+        "energy": {"energy 1": ["2"], "energy 2": ["1"]},
+        "mood": {"mood cold": ["1"]},
+        "bass": {"bass 3": ["2"]},
+        "tags": {"#acid": ["1"], "#zz": ["1"]},
+    }
+    assert list(want["energy"]) == ["energy 1", "energy 2"]
+    assert list(want["tags"]) == ["#acid", "#zz"]
 
 
-def test_diff_create_add_remove_delete_keep_unmanaged():
-    current = {"energy 1": {"1", "9"}, "My Comment": set(), "#gone": {"3"}, "#acid": {"1"}}
-    want = {"energy 1": ["1"], "energy 2": ["2"], "#acid": ["1", "2"]}
-    plan = diff(current, want)
+def test_diff_column_no_change_is_empty():
+    current = {"energy 1": {"1"}, "energy 2": {"2"}}
+    want = {"energy 1": ["1"], "energy 2": ["2"]}
+    assert diff_column(current, want, column="energy").empty()
+
+
+def test_diff_column_deletes_unused_factory_and_stale_managed_keeps_custom_and_used():
+    current = {
+        "Acid House": set(),  # unused factory -> delete
+        "Techno": {"9"},  # factory tag WITH track assigned -> keep as unmanaged
+        "My Custom": set(),  # custom tag even with 0 tracks -> keep as unmanaged
+        "energy 1": {"1", "9"},
+        "mood warm": {"3"},  # managed tag from wrong column (legacy migration) -> delete
+    }
+    want = {"energy 1": ["1"], "energy 2": ["2"]}
+    plan = diff_column(current, want, column="energy")
     assert plan.create == {"energy 2": ["2"]}
-    assert plan.add == {"#acid": ["2"]}
     assert plan.remove == {"energy 1": ["9"]}
-    assert plan.delete == ["#gone"]
-    assert plan.unmanaged == ["My Comment"]
+    assert plan.delete == ["Acid House", "mood warm"]
+    assert plan.unmanaged == ["Techno", "My Custom"]
 
 
-def test_diff_reorder_only():
-    current = {"#acid": {"1"}, "energy 1": {"1"}}
-    want = {"energy 1": ["1"], "#acid": ["1"]}
-    plan = diff(current, want)
+def test_diff_column_reorder_only():
+    current = {"#dubby": {"1"}, "#acid": {"1"}}
+    want = {"#acid": ["1"], "#dubby": ["1"]}
+    plan = diff_column(current, want, column="tags")
     assert plan.reorder and not (plan.create or plan.add or plan.remove or plan.delete)
 
 
-def test_diff_rename_column_only():
-    plan = diff({}, {}, column="digger", rename_column="Untitled Column")
-    assert plan == Plan(column="digger", rename_column="Untitled Column")
+def test_diff_column_rename_only():
+    plan = diff_column({}, {}, column="energy", rename_from="Genre")
+    assert plan == ColumnPlan(column="energy", rename_from="Genre")
     assert not plan.empty()
 
 
-def test_diff_enforces_rekordbox_50_tag_column_limit():
+def test_diff_column_enforces_rekordbox_50_tag_limit():
     want = {f"#tag{i:02d}": ["1"] for i in range(MAX_TAGS_PER_COLUMN)}
-    current = {"My Comment": set()}
+    current = {"My Custom": set()}
     with pytest.raises(SyncError, match="limit is 50"):
-        diff(current, want)
+        diff_column(current, want, column="tags")
 
 
 # -- local MasterDatabase end-to-end tests -----------------------------------------------------
@@ -100,7 +120,7 @@ def create_rekordbox_tables(engine) -> None:
             conn.execute(text(f'CREATE TABLE "{tbl.name}" ({", ".join(cols)})'))
 
 
-def build_fixture_db(db_path: Path) -> dict[tuple[str, str], str]:
+def build_fixture_db(db_path: Path, legacy_digger: bool = False) -> dict[tuple[str, str], str]:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db_path.touch()
     now = datetime(2026, 12, 1, 12, 0, 0)
@@ -124,11 +144,17 @@ def build_fixture_db(db_path: Path) -> dict[tuple[str, str], str]:
                     updated_at=now,
                 )
             )
+            col4_name = "digger" if legacy_digger else "Untitled Column"
+            col4_children = (
+                [("401", 1, "energy 1"), ("402", 2, "#acid"), ("403", 3, "My Comment"), ("404", 4, "My Comment (1)")]
+                if legacy_digger
+                else [("401", 1, "My Comment")]
+            )
             columns = [
-                ("1", 1, "Genre", [("101", 1, "Techno")]),
-                ("2", 2, "Components", [("201", 1, "Vocal")]),
-                ("3", 3, "Situation", [("301", 1, "Peak Time")]),
-                ("4", 4, "Untitled Column", [("401", 1, "My Comment")]),
+                ("1", 1, "Genre", [("101", 1, "Acid House"), ("102", 2, "Techno")]),
+                ("2", 2, "Components", [("201", 1, "Synth"), ("202", 2, "Vocal")]),
+                ("3", 3, "Situation", [("301", 1, "Main Floor"), ("302", 2, "Peak Time")]),
+                ("4", 4, col4_name, col4_children),
             ]
             for cid, cseq, cname, children in columns:
                 db.session.add(
@@ -157,13 +183,19 @@ def build_fixture_db(db_path: Path) -> dict[tuple[str, str], str]:
                         UUID=f"content-{i}", rb_local_usn=2, created_at=now, updated_at=now,
                     )
                 )
-            # Pre-existing manual My Tag in Genre column on track 10 (must survive untouched)
-            db.session.add(
-                models.DjmdSongMyTag(
-                    ID="existing-link-1", MyTagID="101", ContentID="10", TrackNo=1,
-                    UUID="existing-link-1", rb_local_usn=3, created_at=now, updated_at=now,
+            if legacy_digger:
+                db.session.add(
+                    models.DjmdSongMyTag(
+                        ID="legacy-e1", MyTagID="401", ContentID="10", TrackNo=1,
+                        UUID="legacy-e1", rb_local_usn=3, created_at=now, updated_at=now,
+                    )
                 )
-            )
+                db.session.add(
+                    models.DjmdSongMyTag(
+                        ID="legacy-acid", MyTagID="402", ContentID="10", TrackNo=2,
+                        UUID="legacy-acid", rb_local_usn=3, created_at=now, updated_at=now,
+                    )
+                )
         db.session.commit()
     return {sm.library_key(Path(p)): f"id{i}" for i, p in enumerate(paths)}
 
@@ -181,10 +213,10 @@ def files_sha(db_path: Path):
     return {n: sm.sha256(db_path.parent / n) for n in sm.DB_FILES if (db_path.parent / n).exists()}
 
 
-def column_state(db_path: Path, open_fn, column_name: str = sm.COLUMN):
+def all_columns_state(db_path: Path, open_fn):
     with open_fn(db_path) as db:
-        col, _ = sm.find_column(db, column_name)
-        return col.Name, sm.read_current(col)
+        resolved = sm.resolve_columns(db)
+        return {name: sm.read_current(col) for name, (col, _) in resolved.items()}
 
 
 TAGS = {
@@ -194,25 +226,27 @@ TAGS = {
 }
 
 
-def test_local_sync_renames_untitled_column_and_is_idempotent(local_rb):
+def test_local_sync_claims_four_columns_cleans_factory_defaults_and_is_idempotent(local_rb):
     db_path, library, backups = local_rb
     plan = sm.sync(db_path, TAGS, library, backups, dry_run=False)
-    assert plan.rename_column == "Untitled Column"
-    assert set(plan.create) == {"energy 1", "mood warm", "mood cold", "bass 3", "#acid", "#dubby"}
-    assert plan.unmanaged == ["My Comment"]
+    assert {c: plan.columns[c].rename_from for c in COLUMNS} == {
+        "energy": "Genre",
+        "mood": "Components",
+        "bass": "Situation",
+        "tags": "Untitled Column",
+    }
 
-    name, state = column_state(db_path, open_unencrypted_db)
-    assert name == "digger"
-    assert list(state) == ["energy 1", "mood warm", "mood cold", "bass 3", "#acid", "#dubby", "My Comment"]
-    assert state["energy 1"] == {"10", "11"}
-    assert state["mood warm"] == {"10"}
-    assert state["mood cold"] == {"12"}
-    assert state["bass 3"] == {"11"}
-    assert state["#acid"] == {"10", "11"}
-    assert state["#dubby"] == {"11"}
-    assert state["My Comment"] == set()
+    state = all_columns_state(db_path, open_unencrypted_db)
+    assert state == {
+        "energy": {"energy 1": {"10", "11"}},
+        "mood": {"mood warm": {"10"}, "mood cold": {"12"}},
+        "bass": {"bass 3": {"11"}},
+        "tags": {"#acid": {"10", "11"}, "#dubby": {"11"}},
+    }
+    assert list(state["mood"]) == ["mood warm", "mood cold"]
+    assert list(state["tags"]) == ["#acid", "#dubby"]
 
-    # Track 10 kept its pre-existing Genre/Techno link at TrackNo=1 and appended digger tags after it
+    # Track 10 has TrackNo 1..3 in energy -> mood -> tags order
     with open_unencrypted_db(db_path) as db:
         links = (
             db.query(models.DjmdSongMyTag)
@@ -221,10 +255,9 @@ def test_local_sync_renames_untitled_column_and_is_idempotent(local_rb):
             .all()
         )
         assert [(s.MyTag.Name, s.TrackNo) for s in links] == [
-            ("Techno", 1),
-            ("energy 1", 2),
-            ("mood warm", 3),
-            ("#acid", 4),
+            ("energy 1", 1),
+            ("mood warm", 2),
+            ("#acid", 3),
         ]
         assert db.registry.get_local_update_count() > 100
 
@@ -233,73 +266,99 @@ def test_local_sync_renames_untitled_column_and_is_idempotent(local_rb):
     assert files_sha(db_path) == before
 
 
+def test_local_sync_migrates_legacy_single_digger_column(tmp_path, monkeypatch):
+    db_path = tmp_path / "rekordbox" / "master.db"
+    library = build_fixture_db(db_path, legacy_digger=True)
+    backups = tmp_path / "backups"
+    monkeypatch.setattr(sm, "open_db", open_unencrypted_db)
+    monkeypatch.setattr(sm, "get_rekordbox_pid", lambda: None)
+
+    plan = sm.sync(db_path, TAGS, library, backups, dry_run=False)
+    assert plan.columns["tags"].rename_from == "digger"
+    assert plan.columns["tags"].delete == ["energy 1", "My Comment", "My Comment (1)"]
+    assert plan.columns["tags"].add == {"#acid": ["11"]}
+    assert plan.columns["tags"].create == {"#dubby": ["11"]}
+
+    # Existing `#acid` row in col4 kept its original ID ("402")
+    with open_unencrypted_db(db_path) as db:
+        cols = {c.Name: c for c in sm.root_columns(db)}
+        assert list(cols) == ["energy", "mood", "bass", "tags"]
+        assert sm.active_children(cols["tags"])["#acid"].ID == "402"
+
+    assert all_columns_state(db_path, open_unencrypted_db) == {
+        "energy": {"energy 1": {"10", "11"}},
+        "mood": {"mood warm": {"10"}, "mood cold": {"12"}},
+        "bass": {"bass 3": {"11"}},
+        "tags": {"#acid": {"10", "11"}, "#dubby": {"11"}},
+    }
+    assert sm.sync(db_path, TAGS, library, backups, dry_run=False).empty()
+
+
 def test_local_sync_follows_tag_changes_and_deletes_empty_tags(local_rb):
     db_path, library, backups = local_rb
     sm.sync(db_path, TAGS, library, backups, dry_run=False)
     changed = {**TAGS, "id1": tag("id1", energy=2, bass=3, free=["acid"]), "id3": tag("id3", free=["dubby"])}
     plan = sm.sync(db_path, changed, library, backups, dry_run=False)
-    assert set(plan.create) == {"energy 2"}
-    assert plan.remove == {"energy 1": ["11"], "#dubby": ["11"]}
-    assert plan.add == {"#dubby": ["13"]}
+    assert plan.columns["energy"].create == {"energy 2": ["11"]}
+    assert plan.columns["energy"].remove == {"energy 1": ["11"]}
+    assert plan.columns["tags"].remove == {"#dubby": ["11"]}
+    assert plan.columns["tags"].add == {"#dubby": ["13"]}
 
-    _, state = column_state(db_path, open_unencrypted_db)
-    assert list(state) == ["energy 1", "energy 2", "mood warm", "mood cold", "bass 3", "#acid", "#dubby", "My Comment"]
-    assert state["energy 1"] == {"10"}
-    assert state["energy 2"] == {"11"}
-    assert state["#dubby"] == {"13"}
+    state = all_columns_state(db_path, open_unencrypted_db)
+    assert list(state["energy"]) == ["energy 1", "energy 2"]
+    assert state["energy"] == {"energy 1": {"10"}, "energy 2": {"11"}}
+    assert state["tags"] == {"#acid": {"10", "11"}, "#dubby": {"13"}}
 
     gone = {k: v for k, v in changed.items() if k != "id3"}
-    assert sm.sync(db_path, gone, library, backups, dry_run=False).delete == ["#dubby"]
+    assert sm.sync(db_path, gone, library, backups, dry_run=False).columns["tags"].delete == ["#dubby"]
     assert sm.sync(db_path, gone, library, backups, dry_run=False).empty()
 
 
-def test_local_sync_keeps_unmanaged_tags_and_their_assignments(local_rb):
+def test_local_sync_keeps_custom_unmanaged_tags_and_assignments(local_rb):
     db_path, library, backups = local_rb
     sm.sync(db_path, TAGS, library, backups, dry_run=False)
     now = datetime(2026, 12, 2, 12, 0, 0)
     with open_unencrypted_db(db_path) as db:
+        cols = {c.Name: c for c in sm.root_columns(db)}
         with RekordboxAgentRegistry.disabled():
             db.session.add(
+                models.DjmdMyTag(
+                    ID="900", Seq=99, Name="vinyl rip", Attribute=0, ParentID=cols["tags"].ID,
+                    UUID="u-900", rb_local_usn=900, created_at=now, updated_at=now,
+                )
+            )
+            db.session.add(
                 models.DjmdSongMyTag(
-                    ID="manual-comment-link", MyTagID="401", ContentID="12", TrackNo=2,
-                    UUID="manual-comment-link", rb_local_usn=999, created_at=now, updated_at=now,
+                    ID="manual-link", MyTagID="900", ContentID="12", TrackNo=5,
+                    UUID="manual-link", rb_local_usn=901, created_at=now, updated_at=now,
                 )
             )
         db.session.commit()
 
     plan = sm.sync(db_path, {k: v for k, v in TAGS.items() if k != "id2"}, library, backups, dry_run=False)
-    assert plan.delete == ["mood cold"] and plan.unmanaged == ["My Comment"]
-    _, state = column_state(db_path, open_unencrypted_db)
-    assert state["My Comment"] == {"12"}
+    assert plan.columns["mood"].delete == ["mood cold"]
+    assert plan.columns["tags"].unmanaged == ["vinyl rip"]
+    state = all_columns_state(db_path, open_unencrypted_db)
+    assert state["tags"]["vinyl rip"] == {"12"}
 
 
-def test_local_sync_refuses_to_overwrite_used_untitled_column(local_rb):
+def test_local_sync_refuses_to_overwrite_used_default_column(local_rb):
     db_path, library, backups = local_rb
     now = datetime(2026, 12, 2, 12, 0, 0)
     with open_unencrypted_db(db_path) as db:
         with RekordboxAgentRegistry.disabled():
             db.session.add(
                 models.DjmdSongMyTag(
-                    ID="used-untitled", MyTagID="401", ContentID="10", TrackNo=2,
-                    UUID="used-untitled", rb_local_usn=50, created_at=now, updated_at=now,
+                    ID="used-genre", MyTagID="102", ContentID="10", TrackNo=1,
+                    UUID="used-genre", rb_local_usn=50, created_at=now, updated_at=now,
                 )
             )
         db.session.commit()
 
     before = files_sha(db_path)
-    with pytest.raises(SyncError, match="no unused 'Untitled Column'"):
+    with pytest.raises(SyncError, match="Genre"):
         sm.sync(db_path, TAGS, library, backups, dry_run=False)
     assert files_sha(db_path) == before
-
-
-def test_local_sync_custom_column_keeps_existing_tags(local_rb):
-    db_path, library, backups = local_rb
-    plan = sm.sync(db_path, TAGS, library, backups, dry_run=False, column_name="Situation")
-    assert plan.rename_column is None
-    assert plan.unmanaged == ["Peak Time"]
-    name, state = column_state(db_path, open_unencrypted_db, "Situation")
-    assert name == "Situation"
-    assert list(state)[-1] == "Peak Time"
 
 
 def test_local_dry_run_writes_nothing(local_rb):
@@ -363,7 +422,7 @@ def rb(tmp_path):
 def test_live_sync_writes_then_is_idempotent(rb):
     db_path, library, backups = rb
     plan = sm.sync(db_path, TAGS, library, backups, dry_run=False)
-    assert set(plan.create) == {"energy 1", "mood warm", "mood cold", "bass 3", "#acid", "#dubby"}
+    assert not plan.empty()
     before = files_sha(db_path)
     assert sm.sync(db_path, TAGS, library, backups, dry_run=False).empty()
     assert files_sha(db_path) == before
