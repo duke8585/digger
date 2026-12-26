@@ -13,6 +13,7 @@
  */
 import { z } from "zod";
 import {
+  type AuthProvider,
   b64url,
   constantTimeEqual,
   fromB64url,
@@ -31,7 +32,7 @@ import {
   UserSchema,
   verifySession,
   verifyState,
-} from "./session";
+} from "./session.ts";
 
 export type AuthEnv = {
   SESSION_SECRET?: string;
@@ -325,7 +326,11 @@ export async function authRoutes(req: Request, env: AuthEnv, nowMs: number = Dat
     const user = form?.get("user");
     const next = form?.get("next");
     if (typeof user !== "string" || !users(env).includes(user)) return errorPage(400, "Pick one of the users.", "/");
-    return redirect(safeNext(typeof next === "string" ? next : "/"), [cookie(SESSION_COOKIE, await signSession(secret, user, nowMs), SESSION_MAX_AGE_S)], 303);
+    return redirect(
+      safeNext(typeof next === "string" ? next : "/"),
+      [cookie(SESSION_COOKIE, await signSession(secret, user, nowMs, "dev"), SESSION_MAX_AGE_S)],
+      303,
+    );
   }
 
   const m = path.match(/^\/auth\/(google|github)\/(start|callback)$/);
@@ -369,7 +374,7 @@ export async function authRoutes(req: Request, env: AuthEnv, nowMs: number = Dat
   }
   headers.set("location", next);
   headers.set("cache-control", "no-store");
-  headers.append("set-cookie", cookie(SESSION_COOKIE, await signSession(secret, user, nowMs), SESSION_MAX_AGE_S));
+  headers.append("set-cookie", cookie(SESSION_COOKIE, await signSession(secret, user, nowMs, m[1] as AuthProvider), SESSION_MAX_AGE_S));
   return new Response(null, { status: 302, headers });
 }
 
@@ -379,15 +384,21 @@ async function currentSession(req: Request, env: AuthEnv, nowMs: number) {
   return session && users(env).includes(session.user) ? session : null;
 }
 
+/** The session's user and SSO provider while the user is still in LOGINS, so removing someone ends their sessions. */
+export async function sessionInfo(req: Request, env: AuthEnv, nowMs: number = Date.now()): Promise<{ user: User; provider: AuthProvider | null } | null> {
+  const session = await currentSession(req, env, nowMs);
+  return session ? { user: session.user, provider: session.provider } : null;
+}
+
 export async function sessionUser(req: Request, env: AuthEnv, nowMs: number = Date.now()): Promise<User | null> {
-  return (await currentSession(req, env, nowMs))?.user ?? null;
+  return (await sessionInfo(req, env, nowMs))?.user ?? null;
 }
 
 /** A Set-Cookie with a fresh 90-day session, when the request carries a valid one older than a day. */
 export async function renewedSessionCookie(req: Request, env: AuthEnv, nowMs: number = Date.now()): Promise<string | null> {
   const session = await currentSession(req, env, nowMs);
   if (!session || !renewalDue(session, nowMs)) return null;
-  return cookie(SESSION_COOKIE, await signSession(env.SESSION_SECRET!, session.user, nowMs), SESSION_MAX_AGE_S);
+  return cookie(SESSION_COOKIE, await signSession(env.SESSION_SECRET!, session.user, nowMs, session.provider ?? undefined), SESSION_MAX_AGE_S);
 }
 
 /** The acting user comes from the session only, never from anything the client claims. */

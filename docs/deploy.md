@@ -26,6 +26,8 @@ digger runs on one Cloudflare account: a Worker, an R2 bucket, and a D1 database
 
 	To find a GitHub user ID, run `gh api users/<login> --jq .id`.
 
+	Optionally set `REPO_URL` in `vars` (and `env.dev.vars`) to the GitHub URL of your repository so the top bar shows a link to the source code. Omit `REPO_URL` to hide the icon.
+
 ## Run it locally
 
 Local runs use a local D1 database and a local R2 bucket under `.wrangler/`. Nothing touches your Cloudflare account.

@@ -11,7 +11,9 @@
   "routes": [{ "pattern": "digger.example.com", "custom_domain": true }],
   "observability": { "enabled": true },
   "vars": {
-    "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } }
+    "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } },
+    // Optional: source repository linked from the GitHub icon in the top bar. Omit to hide the icon.
+    "REPO_URL": "https://github.com/<you>/digger"
   },
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "digger" }],
@@ -24,7 +26,8 @@
       "workers_dev": true,
       "routes": [],
       "vars": {
-        "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } }
+        "LOGINS": { "alice": { "google": "alice@example.com", "github": "1234567" } },
+        "REPO_URL": "https://github.com/<you>/digger"
       },
       "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "digger-dev" }],
       "d1_databases": [

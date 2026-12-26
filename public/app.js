@@ -12,7 +12,16 @@ const store = {
   },
 };
 
+const PROVIDER_LABEL = { google: "Google", github: "GitHub", dev: "Local dev" };
+
 const state = {
+  me: null,
+  meState: "loading",
+  authExpired: false,
+  authEpoch: 0,
+  loadError: null,
+  syncError: false,
+  staleCount: 0,
   tracks: [],
   tags: new Map(),
   visible: [],
@@ -51,30 +60,116 @@ function escapeHtml(s) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
 
+function loginHref() {
+  return `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+}
+
 async function api(path, init) {
   const res = await fetch(path, { credentials: "same-origin", ...init });
-  if (res.status === 401) location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+  if (res.status === 401) location.href = loginHref();
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json();
 }
 
+let meRequest = null;
+async function loadMe() {
+  if (meRequest) return meRequest;
+  const reqEpoch = state.authEpoch;
+  state.meState = "loading";
+  renderSettings();
+  meRequest = (async () => {
+    try {
+      const res = await fetch("/me", { credentials: "same-origin" });
+      if (res.status === 401) {
+        state.authEpoch += 1;
+        state.authExpired = true;
+        state.meState = "auth_expired";
+        renderTopBar();
+        renderStatus();
+        return null;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      state.me = await res.json();
+      state.meState = "ok";
+      if (state.authEpoch === reqEpoch) state.authExpired = false;
+      renderTopBar();
+      renderStatus();
+      return state.me;
+    } catch {
+      state.meState = "error";
+      renderTopBar();
+      return null;
+    } finally {
+      meRequest = null;
+    }
+  })();
+  return meRequest;
+}
+
 function pending() { return store.get("pending", {}); }
+
+async function refreshServerTags() {
+  try {
+    const res = await fetch("/api/tags", { credentials: "same-origin" });
+    if (res.status === 401) {
+      state.authEpoch += 1;
+      state.authExpired = true;
+      return;
+    }
+    if (!res.ok) return;
+    const tags = await res.json();
+    const pendingMap = pending();
+    for (const t of tags) {
+      if (pendingMap[t.id]) continue;
+      const cur = state.tags.get(t.id);
+      if (!cur || (t.updated_at ?? 0) >= (cur.updated_at ?? 0)) {
+        state.tags.set(t.id, t);
+      }
+    }
+    renderDeck();
+    renderList();
+  } catch {}
+}
 
 async function flush() {
   const queue = pending();
+  let sawStale = false;
+  let savedAny = false;
   for (const t of Object.values(queue)) {
+    const reqEpoch = state.authEpoch;
     try {
       const res = await fetch("/api/tags", {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(t),
       });
-      if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      if (res.status === 401) {
+        state.authEpoch += 1;
+        state.authExpired = true;
+        state.syncError = false;
+        break;
+      }
+      if (res.status === 409) {
+        if (state.authEpoch === reqEpoch) state.authExpired = false;
+        state.syncError = false;
+        state.staleCount += 1;
+        sawStale = true;
+      } else if (!res.ok) {
+        state.syncError = true;
+        break;
+      } else {
+        if (state.authEpoch === reqEpoch) state.authExpired = false;
+        state.syncError = false;
+        savedAny = true;
+      }
       const now = pending();
       if (now[t.id]?.updated_at === t.updated_at) delete now[t.id];
       store.set("pending", now);
     } catch {
+      state.syncError = navigator.onLine;
       break;
     }
   }
+  if (savedAny && !sawStale) state.staleCount = 0;
+  if (sawStale) await refreshServerTags();
   renderStatus();
 }
 
@@ -87,11 +182,116 @@ function saveTags(t) {
   flush();
 }
 
-function renderStatus() {
+function renderTopBar() {
+  const me = state.me;
+  const userEl = $("top-user");
+  const ghEl = $("top-github");
+  if (me?.user) {
+    const prov = me.provider ? (PROVIDER_LABEL[me.provider] ?? me.provider) : null;
+    userEl.textContent = me.user;
+    userEl.title = prov ? `Signed in as ${me.user} via ${prov}` : `Signed in as ${me.user}`;
+    userEl.hidden = false;
+  } else {
+    userEl.hidden = true;
+  }
+  if (typeof me?.repoUrl === "string" && /^https?:\/\//.test(me.repoUrl)) {
+    ghEl.href = me.repoUrl;
+    ghEl.hidden = false;
+  } else {
+    ghEl.hidden = true;
+  }
+  renderSettings();
+}
+
+function syncSummaryHtml() {
   const n = Object.keys(pending()).length;
+  const changes = `${n} change${n === 1 ? "" : "s"}`;
+  if (state.authExpired) {
+    const detail = n ? `to sync ${changes}` : "to keep syncing";
+    return `<a href="${escapeHtml(loginHref())}">Sign in again</a> ${detail}`;
+  }
+  if (n) {
+    if (!navigator.onLine) return `${changes} waiting to sync (offline)`;
+    if (state.syncError) return `${changes} waiting to sync (retry on next save)`;
+    return `${changes} waiting to sync`;
+  }
+  if (state.staleCount > 0) {
+    return state.staleCount === 1
+      ? "1 older save superseded by a newer edit"
+      : `${state.staleCount} older saves superseded by newer edits`;
+  }
+  return navigator.onLine ? "All changes saved" : "All changes saved (offline)";
+}
+
+function renderSettings() {
+  const me = state.me;
+  const userEl = $("settings-user");
+  const provEl = $("settings-provider");
+  const actionsEl = $("settings-account-actions");
+  const retryBtn = $("settings-retry-me");
+  const reloginLink = $("settings-relogin");
+  const logoutForm = $("settings-logout-form");
+
+  if (state.authExpired || state.meState === "auth_expired") {
+    userEl.textContent = me?.user ? `${me.user} (session expired)` : "Session expired";
+    provEl.textContent = me?.provider ? (PROVIDER_LABEL[me.provider] ?? me.provider) : "—";
+    reloginLink.href = loginHref();
+    reloginLink.hidden = false;
+    retryBtn.hidden = true;
+    actionsEl.hidden = false;
+    logoutForm.hidden = true;
+  } else if (me?.user) {
+    const prov = me.provider ? (PROVIDER_LABEL[me.provider] ?? me.provider) : "Signed-in session";
+    userEl.textContent = me.user;
+    provEl.textContent = prov;
+    reloginLink.hidden = true;
+    retryBtn.hidden = true;
+    actionsEl.hidden = true;
+    logoutForm.hidden = false;
+  } else if (state.meState === "error") {
+    userEl.textContent = "Unavailable";
+    provEl.textContent = "Could not load account";
+    reloginLink.hidden = true;
+    retryBtn.hidden = false;
+    actionsEl.hidden = false;
+    logoutForm.hidden = false;
+  } else {
+    userEl.textContent = "Loading…";
+    provEl.textContent = "—";
+    reloginLink.hidden = true;
+    retryBtn.hidden = true;
+    actionsEl.hidden = true;
+    logoutForm.hidden = false;
+  }
+
   const tagged = state.tracks.filter((t) => isTagged(tagsOf(t.id))).length;
-  $("status").textContent =
-    `${state.tracks.length} tracks · ${tagged} tagged` + (n ? ` · ${n} waiting to sync${navigator.onLine ? "" : " (offline)"}` : " · all saved");
+  $("settings-library").textContent = state.tracks.length ? `${state.tracks.length} tracks · ${tagged} tagged` : "No tracks loaded";
+  $("settings-sync").innerHTML = syncSummaryHtml();
+}
+
+function openSettings() {
+  if (state.meState !== "ok") loadMe();
+  renderSettings();
+  const dialog = $("settings-sheet");
+  if (!dialog.open) dialog.showModal();
+  $("settings-btn").setAttribute("aria-expanded", "true");
+  $("settings-close").focus();
+}
+
+function closeSettings() {
+  const dialog = $("settings-sheet");
+  if (dialog.open) dialog.close();
+}
+
+function renderStatus() {
+  if (state.loadError) {
+    $("status").textContent = `Failed to load: ${state.loadError}`;
+    renderSettings();
+    return;
+  }
+  const tagged = state.tracks.filter((t) => isTagged(tagsOf(t.id))).length;
+  $("status").innerHTML = `${state.tracks.length} tracks · ${tagged} tagged · ${syncSummaryHtml()}`;
+  renderSettings();
 }
 
 function matches(track) {
@@ -206,6 +406,22 @@ function step(delta) {
 }
 
 function wire() {
+  $("brand").addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("settings-btn").addEventListener("click", openSettings);
+  $("settings-close").addEventListener("click", closeSettings);
+  $("settings-retry-me").addEventListener("click", loadMe);
+  const settingsDialog = $("settings-sheet");
+  settingsDialog.addEventListener("click", (e) => {
+    if (e.target === settingsDialog) closeSettings();
+  });
+  settingsDialog.addEventListener("close", () => {
+    $("settings-btn").setAttribute("aria-expanded", "false");
+    $("settings-btn").focus();
+  });
+
   $("list").addEventListener("click", (e) => {
     const month = e.target.closest(".month");
     if (month) {
@@ -296,11 +512,16 @@ function wire() {
     navigator.mediaSession.setActionHandler("nexttrack", () => step(1));
     navigator.mediaSession.setActionHandler("seekto", (d) => { audio.currentTime = d.seekTime; });
   }
-  window.addEventListener("online", flush);
+  window.addEventListener("online", () => {
+    if (state.meState !== "ok") loadMe();
+    flush();
+  });
+  window.addEventListener("offline", renderStatus);
 }
 
 async function main() {
   wire();
+  loadMe();
   const [library, tags] = await Promise.all([api("/api/library"), api("/api/tags").catch(() => [])]);
   state.tracks = library.tracks;
   for (const t of tags) state.tags.set(t.id, t);
@@ -312,4 +533,7 @@ async function main() {
   flush();
 }
 
-main().catch((err) => { $("status").textContent = `Failed to load: ${err.message}`; });
+main().catch((err) => {
+  state.loadError = err.message;
+  renderStatus();
+});
